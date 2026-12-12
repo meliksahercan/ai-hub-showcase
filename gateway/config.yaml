@@ -1,0 +1,64 @@
+# LiteLLM proxy yapilandirmasi. Saglayici adlari yalnizca burada gecer (K4).
+# Ayni model_name altindaki birden cok girdi ayni katmanda siradaki saglayicidir.
+# Anahtar adlari .env.example ile uyumlu olmalidir (os.environ/<AD>).
+model_list:
+  # --- free: ucretsiz havuz ---
+  - model_name: free
+    litellm_params:
+      model: gemini/gemini-3.5-flash-lite
+      api_key: os.environ/GEMINI_API_KEY
+  - model_name: free
+    litellm_params:
+      model: gemini/gemini-3.1-flash-lite
+      api_key: os.environ/GEMINI_API_KEY
+  - model_name: free
+    litellm_params:
+      model: openrouter/nvidia/nemotron-3-ultra-550b-a55b:free
+      api_key: os.environ/OPENROUTER_API_KEY
+  - model_name: free
+    litellm_params:
+      model: nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b
+      api_key: os.environ/NVIDIA_API_KEY
+
+  # --- cheap / coder: ucuz ucretli katman ---
+  - model_name: cheap
+    litellm_params:
+      model: deepseek/deepseek-flash
+      api_key: os.environ/DEEPSEEK_API_KEY
+  - model_name: coder
+    litellm_params:
+      model: deepseek/deepseek-flash
+      api_key: os.environ/DEEPSEEK_API_KEY
+
+  # --- verifier: free havuzunun ILK modelinden (Gemini) ve DeepSeek ureticilerinden FARKLI aile
+  #. Test: tests/test_decider.py ---
+  - model_name: verifier
+    litellm_params:
+      model: openrouter/nvidia/nemotron-3-ultra-550b-a55b:free
+      api_key: os.environ/OPENROUTER_API_KEY
+  - model_name: verifier
+    litellm_params:
+      model: nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b
+      api_key: os.environ/NVIDIA_API_KEY
+
+  # --- orchestrator: premium katman (yalnizca fallback modu; hub kullanmaz) ---
+  - model_name: orchestrator
+    litellm_params:
+      model: deepseek/deepseek-v4-pro
+      api_key: os.environ/DEEPSEEK_API_KEY
+
+  # --- embed: sabit embedding modeli (1.8'de CPU'da calisan sabit modelle netlesir) ---
+  - model_name: embed
+    litellm_params:
+      model: gemini/gemini-embedding-001
+      api_key: os.environ/GEMINI_API_KEY
+
+  # --- private: 1.9/1.10'da eklenecek (canli ozel dugumdeki Ollama) ---
+  # - model_name: private
+
+litellm_settings:
+  drop_params: true
+  num_retries: 1
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY

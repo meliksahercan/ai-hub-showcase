@@ -1,0 +1,70 @@
+# Arac izin kurallari. SON SOZ kodda: model/karar katmani yok (PLAN 3.9, 6.7).
+# action: deny | approve  (approve = onay gerekir)
+# pattern: Python regex, buyuk/kucuk harf duyarsiz, parcalanmis (tek) komut uzerinde calisir.
+
+file_tools:
+  read: [read, grep, glob]
+  write: [write, edit]
+path_args: [path, file_path, notebook_path, directory, dir, cwd]
+
+protected:
+  # Okuma ve yazma reddedilir (basename glob).
+  secret_files: [".env", ".env.*", "*.pem", "*.key", "*.p12", "*.pfx", "*.keystore",
+                 "id_rsa*", "id_ed25519*", "id_ecdsa*", ".netrc", "credentials.json"]
+  secret_allow: [".env.example", ".env.sample", ".env.template", "*.pub"]
+  # Altina yazma onay gerektirir (yol bileseni).
+  approval_dirs: ["_profile"]
+
+bash:
+  wrappers: [sudo, env, nohup, time, command, exec, nice, ionice, stdbuf, timeout, doas]
+  shells: [bash, sh, zsh, dash, ksh, powershell, pwsh, cmd]
+  mutating: [rm, rmdir, mv, cp, tee, chmod, chown, ln, touch, mkdir, dd, truncate, shred,
+             install, rsync, del, rd, ren, move, copy, remove-item, set-content]
+
+# Gri alan (6.7): hicbir kuralin eslesmedigi VE tum komutlari `known_safe` listesinde olmayan
+# bash cagrilari. Decider (kapaliysa hic cagrilmaz) yalniz burada Allow'a terfi ettirebilir.
+gray_area:
+  promote_threshold: 0.9
+  known_safe: [ls, cat, echo, pwd, date, head, tail, wc, diff, grep, rg, sort, git, ruff,
+               "true", "false", cd, which, uname]
+  # Bu desenlerden biri komut metninde varsa Decider'a ASLA gonderilmez (NeedsApproval).
+  never_send: ['\.env(?!\.(example|sample|template)\b)', '_profile', '\.age\b', '\.pem\b', '\.key\b',
+               'id_rsa', 'id_ed25519', 'id_ecdsa', 'credentials', '\.netrc', '\bvault/', 'secret',
+               'token', 'passw', 'api[_-]?key', '\bsk-', '\bAKIA', 'BEGIN [A-Z ]*KEY',
+               'ekran-goruntusu', '\bpersonal\b']
+
+command_rules:
+  - {id: rm-recursive, action: approve, reason: "rm -r/-rf yikici",
+     pattern: '(^|\s)rm\s(.*\s)?(-{1,2}(\w*[rR]\w*|recursive)|-{1,2}(\w*f\w*|force))(\s|$)'}
+  - {id: windows-delete, action: approve, reason: "Windows toplu silme",
+     pattern: '(^|\s)(rd|rmdir)\s+(.*\s)?/s\b|(^|\s)del\s+(.*\s)?/[sfq]\b|remove-item\b.*-recurse'}
+  - {id: find-delete, action: approve, reason: "find ile silme",
+     pattern: '(^|\s)find\s.*(-delete\b|-exec\s+rm\b)'}
+  - {id: git-force-push, action: approve, reason: "git push --force",
+     pattern: '(^|\s)git\s.*\bpush\b.*(\s--force\S*|\s-[A-Za-z]*f[A-Za-z]*(\s|$)|\s\+\S)'}
+  - {id: git-reset-hard, action: approve, reason: "git reset --hard",
+     pattern: '(^|\s)git\s.*\breset\b.*--hard'}
+  - {id: git-clean-force, action: approve, reason: "git clean -f",
+     pattern: '(^|\s)git\s.*\bclean\b.*(\s-[A-Za-z]*f|\s--force)'}
+  - {id: git-branch-delete, action: approve, reason: "git branch -D",
+     pattern: '(^|\s)git\s.*\bbranch\b.*\s-D\b'}
+  - {id: sql-destructive, action: approve, reason: "SQL DROP/TRUNCATE",
+     pattern: '\b(drop|truncate)\s+(table|database|schema|index|view|column|user)\b|\btruncate\s+\w+'}
+  - {id: sql-delete-all, action: approve, reason: "WHERE olmayan DELETE",
+     pattern: '\bdelete\s+from\s+[\w."`\[\]]+\s*(;|"|''|$)'}
+  - {id: format-disk, action: deny, reason: "disk bicimlendirme",
+     pattern: '(^|\s)(mkfs(\.\w+)?|diskpart|fdisk|parted|wipefs|format-volume)(\s|$)|(^|\s)format\s+[a-z]:'}
+  - {id: disk-write, action: deny, reason: "ham disk yazma",
+     pattern: '\bdd\s.*\bof=(/dev/|\\\\\.\\)|>\s*/dev/(sd|nvme|hd|disk|mmcblk)'}
+  - {id: chmod-777-recursive, action: approve, reason: "chmod -R 777",
+     pattern: '(^|\s)chmod\s(.*\s)?(-\w*R\w*|--recursive)\s(.*\s)?[0-7]?777\b|(^|\s)chmod\s(.*\s)?[0-7]?777\s(.*\s)?(-\w*R\w*|--recursive)'}
+  - {id: eval, action: approve, reason: "eval ile dinamik komut",
+     pattern: '^eval\b'}
+  # Google AI Pro kotasi baska ajan/betik uzerinden surulemez. Onay ile de gecilmez: DENY.
+  - {id: agy-automation, action: deny,
+     reason: "UYARI: agy/Antigravity (ve gemini) baska bir ajandan veya betikten cagrilamaz; Google sartlarina aykiri, AI Pro kotasi koprulenemez, hesap askiya alinabilir. Bunu ben calistirmam: kendi terminalinde `cd ~/ai_hub && agy` ile Antigravity'yi ac ve isi orada elle yap (Claude Code'u kapat, tek harness acik kalsin).",
+     pattern: '^(agy|antigravity|gemini)(\s|$)'}
+  # Skill kurulum betigi agy komutlari icerir ve ucuncu taraf kodu indirir: ajan yalniz --dry-run/--list calistirabilir.
+  - {id: skills-installer, action: deny,
+     reason: "UYARI: scripts/install_skills.sh agy komutlari icerir ve ucuncu taraf kodu indirir; ajan calistiramaz. Kendi terminalinde `cd ~/ai_hub && scripts/install_skills.sh` calistir (once --dry-run ile plani gor); ajan yalniz --dry-run veya --list calistirabilir.",
+     pattern: '^((bash|sh|zsh|source|\.)\s+)?(\S*/)?install_skills\.sh(?!.*--(dry-run|list)\b)'}

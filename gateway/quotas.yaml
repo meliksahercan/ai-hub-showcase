@@ -1,0 +1,24 @@
+# Saglayici kota limitleri (PLAN Bolum 3, raporlanan degerler; degisebilir, dogrula).
+# Anahtar: gateway/config.yaml'daki litellm_params.model degeri.
+# per_minute / per_day yoksa (veya null) o pencere icin sinir uygulanmaz.
+providers:
+  # flash-lite ucretsiz katman limitleri DOGRULANMADI (AI Studio panelinde gorulur); ihtiyatli
+  # degerler. Gercek limit dusukse 429 gelir ve siradakine gecilir.
+  gemini/gemini-3.5-flash-lite:
+    per_minute: 10
+    per_day: 500
+  gemini/gemini-3.1-flash-lite:
+    per_minute: 10
+    per_day: 500
+  nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b:
+    per_minute: 40
+  openrouter/nvidia/nemotron-3-ultra-550b-a55b:free:
+    per_minute: 20
+    per_day: 50
+
+# Yukselme: ayni katmanda siradaki saglayici tukenince bir ust katman (rol takma adi).
+escalation:
+  # free: cheap   # KAPALI: ucretsiz havuz tukenince ucretliye KAYMA. Acmak icin satiri ac.
+  cheap: orchestrator
+  coder: orchestrator
+  verifier: orchestrator

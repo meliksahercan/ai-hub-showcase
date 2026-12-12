@@ -1,0 +1,20 @@
+[project]
+name = "ai-hub-showcase"
+version = "0.1.0"
+description = "Selected building blocks of AI Hub, a modular second-brain framework"
+requires-python = ">=3.12"
+dependencies = ["pydantic>=2", "pyyaml"]
+
+[dependency-groups]
+dev = ["pytest", "ruff"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B"]
